@@ -1,0 +1,17 @@
+﻿# HANDVERSE backend dependencies
+# Install: pip install -r requirements.txt
+
+fastapi==0.115.0
+uvicorn[standard]==0.30.1
+pydantic-settings==2.4.0
+python-multipart==0.0.9
+websockets==12.0
+
+# Vision / ML runtime
+opencv-python-headless==4.10.0.84
+numpy>=2.0
+onnxruntime==1.17.1
+
+# Optional (uncomment if you use the PyTorch HaMeR path / GPU)
+# torch
+# torchvision

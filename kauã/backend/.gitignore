@@ -1,0 +1,20 @@
+# Dependências
+venv/
+__pycache__/
+*.pyc
+
+# Arquivos sensíveis / locais (não versionar)
+.env
+.env.*
+
+# Modelos e dados locais (gerados/download)
+backend/models/*
+!backend/models/.gitkeep
+
+# Banco de dados / uploads
+backend/data/
+*.db
+*.sqlite
+
+# Logs
+*.log
