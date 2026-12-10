@@ -1,0 +1,16 @@
+node_modules
+dist
+dist-ssr
+*.local
+
+.DS_Store
+*.pem
+
+# Modelos e checkpoints (devem ser obtidos separadamente)
+backend/models/*
+!backend/models/.gitkeep
+
+# Variaveis de ambiente
+.env
+.env.local
+.env.*.local
