@@ -1,4 +1,65 @@
+<<<<<<< HEAD
 
 .env
 node_modules/
 *.log
+=======
+﻿# Dependências / ambientes
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Build / distribuição
+dist/
+dist-ssr/
+build/
+*.tsbuildinfo
+
+# Variáveis de ambiente / segredos (sensível)
+.env
+.env.*
+*.env
+!.env.example
+!.env.sample
+
+# Chaves / certificados
+*.pem
+*.key
+*.p12
+
+# Modelos / pesos / artefatos grandes (baixar separadamente)
+**/backend/models/*
+!**/backend/models/.gitkeep
+**/backend/hamer/_DATA/data/*
+!**/backend/hamer/_DATA/data/.gitkeep
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+# Dados locais / banco / uploads (sensível/gerado)
+**/backend/data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs / caches
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.cache/
+.parcel-cache/
+
+# SO / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+>>>>>>> 6cbac74d60c36297eb880f204ce270ff1f1050e3
