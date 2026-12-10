@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#05070D">
+  <title>JARVIS AI · Instituto Café Solidário</title>
+  <meta name="description" content="JARVIS AI: assistente virtual do Instituto Café Solidário. Converse por texto ou voz, conheça a instituição, as atividades e os projetos.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Orbitron:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/jarvis-orb.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2.8 27.6 9.4v13.2L16 29.2 4.4 22.6V9.4Z' fill='none' stroke='%2300A8FF' stroke-width='1.6'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%2300A8FF'/%3E%3C/svg%3E">
+</head>
+<body>
+  <a class="skip-link" href="#main">Ir para o conteúdo principal</a>
+
+  <div class="bg-layer" aria-hidden="true">
+    <div class="bg-grid"></div>
+    <div class="bg-glow"></div>
+    <canvas id="particleField"></canvas>
+  </div>
+
+  <header class="app-header">
+    <div class="header-left">
+      <button class="icon-btn nav-toggle" id="navToggle" type="button" aria-label="Abrir menu de navegação" aria-expanded="false" aria-controls="sidebar">
+        <i data-lucide="menu"></i>
+      </button>
+
+      <a class="brand" href="#/inicio" aria-label="JARVIS AI — ir para a página inicial">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40">
+            <defs>
+              <linearGradient id="brandStroke" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#00A8FF"/>
+                <stop offset="1" stop-color="#005BFF"/>
+              </linearGradient>
+            </defs>
+            <path d="M20 3.4 33 11v18L20 36.6 7 29V11Z" fill="rgba(0,91,255,.10)" stroke="url(#brandStroke)" stroke-width="1.4"/>
+            <path d="M20 12.4 26.8 16.6v7.2L20 28 13.2 23.8v-7.2Z" fill="none" stroke="#00A8FF" stroke-width="1" opacity=".75"/>
+            <circle cx="20" cy="20" r="2.6" fill="#EAF4FF"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>JARVIS AI</strong>
+          <small>Instituto Café Solidário</small>
+        </span>
+      </a>
+    </div>
+
+    <div class="header-right">
+      <p class="status-pill" title="Interface carregada e pronta para uso">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>SISTEMA ONLINE</span>
+      </p>
+
+      <div class="profile-wrap">
+        <button class="icon-btn" id="profileBtn" type="button" aria-label="Abrir informações do perfil" aria-expanded="false" aria-controls="profilePopover">
+          <i data-lucide="user-round"></i>
+        </button>
+
+        <div class="profile-popover" id="profilePopover" hidden>
+          <div class="profile-head">
+            <span class="profile-avatar" aria-hidden="true"><i data-lucide="user-round"></i></span>
+            <div>
+              <strong>Visitante</strong>
+              <small>Sessão local · IA ativa</small>
+            </div>
+          </div>
+          <ul class="profile-info">
+            <li><span>Assistente</span><strong>v1.0 · JARVIS AI</strong></li>
+            <li><span>Respostas</span><strong>IA em tempo real</strong></li>
+            <li><span>Voz</span><strong>Web Speech API</strong></li>
+          </ul>
+          <button class="btn btn-ghost btn-block" type="button" id="profileChatBtn">
+            <i data-lucide="message-square"></i> Abrir conversa
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Menu lateral">
+      <div class="sidebar-head">
+        <span class="eyebrow">Navegação</span>
+        <button class="icon-btn sidebar-close" id="navClose" type="button" aria-label="Fechar menu">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <nav class="nav" aria-label="Seções do site">
+        <a class="nav-item" href="#/inicio" data-route="inicio">
+          <i data-lucide="home"></i><span>Início</span>
+        </a>
+        <a class="nav-item" href="#/projetos" data-route="projetos">
+          <i data-lucide="layout-grid"></i><span>Projetos</span>
+        </a>
+        <a class="nav-item" href="#/sobre" data-route="sobre">
+          <i data-lucide="info"></i><span>Sobre</span>
+        </a>
+        <a class="nav-item" href="#/recursos" data-route="recursos">
+          <i data-lucide="layers"></i><span>Recursos</span>
+        </a>
+        <a class="nav-item" href="#/ajuda" data-route="ajuda">
+          <i data-lucide="life-buoy"></i><span>Ajuda</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-card">
+        <span class="eyebrow"><span class="dot-live" aria-hidden="true"></span> Assistente com IA</span>
+        <p>O JARVIS responde com inteligência artificial, por texto ou voz. Pergunte sobre o ICS, as atividades e o site.</p>
+        <a class="text-link" href="#/ajuda">Ver comandos disponíveis <i data-lucide="arrow-right"></i></a>
+      </div>
+    </aside>
+
+    <div class="sidebar-scrim" id="sidebarScrim" hidden></div>
+
+    <main class="app-main" id="main">
+
+      <!-- ===================== INÍCIO ===================== -->
+      <section class="view" id="view-inicio" data-view="inicio" aria-label="Página inicial">
+        <div class="layout">
+          <section class="hero panel">
+            <div class="stage" aria-label="Palco holográfico do assistente virtual">
+              <div class="stage-rings" aria-hidden="true">
+                <span class="orbit orbit-outer"></span>
+                <span class="orbit orbit-mid"></span>
+                <span class="orbit orbit-inner"></span>
+              </div>
+              <span class="stage-scan" aria-hidden="true"></span>
+              <span class="stage-tag stage-tag--tl" aria-hidden="true">Sistema · AV-01</span>
+              <span class="stage-tag stage-tag--br" aria-hidden="true">Holograma · ativo</span>
+
+              <canvas id="jarvisOrb" class="orb-canvas" role="img" aria-label="Esfera holográfica do assistente virtual, com núcleo luminoso, ondas internas e anéis orbitando"></canvas>
+              <div class="orb-fallback" aria-hidden="true"></div>
+
+              <div class="orb-states" role="group" aria-label="Estados visuais da esfera: inativo, ouvindo, pensando e falando.">
+                <button class="orb-state-btn is-active" type="button" data-orb-state="idle" aria-pressed="true">Inativo</button>
+                <button class="orb-state-btn" type="button" data-orb-state="listening" aria-pressed="false">Ouvindo</button>
+                <button class="orb-state-btn" type="button" data-orb-state="thinking" aria-pressed="false">Pensando</button>
+                <button class="orb-state-btn" type="button" data-orb-state="speaking" aria-pressed="false">Falando</button>
+              </div>
+
+              <div class="stage-status">
+                <span class="status-dot" aria-hidden="true"></span>
+                <span id="orbStageStatus">Aguardando interação</span>
+              </div>
+            </div>
+
+            <div class="hero-copy">
+              <span class="eyebrow">// Apresentação</span>
+              <h1 class="hero-title" tabindex="-1">Olá! Seja bem-vindo!</h1>
+              <p class="hero-lead">Eu sou o JARVIS, seu assistente virtual do Instituto Café Solidário.</p>
+              <p class="hero-text">Posso apresentar a instituição, explicar as atividades e ajudar você a navegar pelo site.<br>Como posso ajudar hoje?</p>
+
+              <div class="waveform" id="waveform" data-active="false" aria-hidden="true">
+                <span style="--h:34%"></span><span style="--h:62%"></span><span style="--h:88%"></span>
+                <span style="--h:52%"></span><span style="--h:74%"></span><span style="--h:42%"></span>
+                <span style="--h:96%"></span><span style="--h:58%"></span><span style="--h:70%"></span>
+                <span style="--h:38%"></span><span style="--h:84%"></span><span style="--h:48%"></span>
+                <span style="--h:66%"></span><span style="--h:30%"></span><span style="--h:56%"></span>
+                <span style="--h:44%"></span>
+              </div>
+
+              <div class="hero-actions">
+                <a class="btn btn-primary" href="#/projetos">
+                  <span>Conheça nossos projetos</span>
+                  <i data-lucide="arrow-right"></i>
+                </a>
+                <button class="btn btn-ghost" type="button" id="heroChatBtn">
+                  <i data-lucide="message-square"></i>
+                  <span>Conversar agora</span>
+                </button>
+              </div>
+
+              <p class="hero-foot">
+                <span class="status-dot" aria-hidden="true"></span>
+                <span id="avatarState" aria-live="polite">Assistente em espera</span>
+              </p>
+            </div>
+          </section>
+
+          <section class="projects-section" aria-labelledby="projects-title">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">// Portfólio</span>
+                <h2 id="projects-title">Nossos Projetos</h2>
+                <p>Explore nossos principais projetos e descubra o que podemos criar juntos.</p>
+              </div>
+              <a class="text-link" href="#/projetos">Página de projetos <i data-lucide="arrow-up-right"></i></a>
+            </div>
+            <div class="projects-grid" data-projects-grid="home"></div>
+          </section>
+
+          <aside class="rail" aria-label="Painéis informativos">
+            <section class="panel about-panel">
+              <span class="eyebrow">// Painel</span>
+              <h2 class="panel-title">Sobre o Site</h2>
+
+              <div class="holo-orb" aria-hidden="true">
+                <span class="holo-orb-ring holo-orb-ring--1"></span>
+                <span class="holo-orb-ring holo-orb-ring--2"></span>
+                <span class="holo-orb-ring holo-orb-ring--3"></span>
+                <span class="holo-orb-core"></span>
+              </div>
+
+              <p class="panel-text">Um espaço criado para apresentar nossos projetos, compartilhar ideias e explorar novas tecnologias.</p>
+              <a class="btn btn-ghost btn-block" href="#/sobre">
+                <span>Saiba mais</span>
+                <i data-lucide="arrow-up-right"></i>
+              </a>
+            </section>
+
+            <section class="panel features-panel">
+              <span class="eyebrow">// Painel</span>
+              <h2 class="panel-title">Recursos</h2>
+
+              <ul class="feature-list">
+                <li>
+                  <a class="feature-item" href="#/recursos">
+                    <span class="feature-icon"><i data-lucide="brain-circuit"></i></span>
+                    <span class="feature-text">
+                      <strong>Assistente Inteligente</strong>
+                      <small>Conversa guiada por comandos</small>
+                    </span>
+                    <i class="feature-arrow" data-lucide="chevron-right"></i>
+                  </a>
+                </li>
+                <li>
+                  <a class="feature-item" href="#/recursos">
+                    <span class="feature-icon"><i data-lucide="monitor"></i></span>
+                    <span class="feature-text">
+                      <strong>Interface Moderna</strong>
+                      <small>Layout holográfico responsivo</small>
+                    </span>
+                    <i class="feature-arrow" data-lucide="chevron-right"></i>
+                  </a>
+                </li>
+                <li>
+                  <a class="feature-item" href="#/recursos">
+                    <span class="feature-icon"><i data-lucide="cpu"></i></span>
+                    <span class="feature-text">
+                      <strong>Tecnologia de Ponta</strong>
+                      <small>Base pronta para MediaPipe</small>
+                    </span>
+                    <i class="feature-arrow" data-lucide="chevron-right"></i>
+                  </a>
+                </li>
+                <li>
+                  <a class="feature-item" href="#/recursos">
+                    <span class="feature-icon"><i data-lucide="rocket"></i></span>
+                    <span class="feature-text">
+                      <strong>Experiência Inovadora</strong>
+                      <small>Navegação por voz e gestos</small>
+                    </span>
+                    <i class="feature-arrow" data-lucide="chevron-right"></i>
+                  </a>
+                </li>
+              </ul>
+            </section>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ===================== PROJETOS ===================== -->
+      <section class="view" id="view-projetos" data-view="projetos" aria-label="Página de projetos" hidden>
+        <div class="layout layout--single">
+          <div class="page-head">
+            <div>
+              <span class="eyebrow">// Portfólio</span>
+              <h1 tabindex="-1">Nossos Projetos</h1>
+              <p>Explore nossos principais projetos e descubra o que podemos criar juntos.</p>
+            </div>
+          </div>
+
+          <p class="notice">
+            <i data-lucide="info"></i>
+            <span>Os quatro cartões abaixo são demonstrativos. As informações definitivas serão adicionadas assim que forem fornecidas.</span>
+          </p>
+
+          <div class="projects-grid projects-grid--wide" data-projects-grid="page"></div>
+
+          <section class="panel info-band">
+            <span class="info-band-icon" aria-hidden="true"><i data-lucide="scan-line"></i></span>
+            <div class="info-band-text">
+              <h2 class="panel-title">Vitrine pronta para os projetos definitivos</h2>
+              <p class="panel-text">Cada cartão aceita nome, descrição, imagem, status e link externo. Enquanto as informações oficiais não chegam, as quatro posições permanecem como demonstração.</p>
+            </div>
+            <button class="btn btn-ghost" type="button" data-command="Quais projetos existem?">
+              <span>Perguntar ao assistente</span>
+              <i data-lucide="message-square"></i>
+            </button>
+          </section>
+        </div>
+      </section>
+
+      <!-- ===================== SOBRE ===================== -->
+      <section class="view" id="view-sobre" data-view="sobre" aria-label="Página sobre o site" hidden>
+        <div class="layout layout--single">
+          <div class="page-head">
+            <div>
+              <span class="eyebrow">// Institucional</span>
+              <h1 tabindex="-1">Sobre o Site</h1>
+              <p>Um espaço criado para apresentar nossos projetos, compartilhar ideias e explorar novas tecnologias.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <section class="panel">
+              <h2 class="panel-title">O que existe aqui</h2>
+              <p class="panel-text">Este site funciona como um centro de apresentação: o assistente virtual conduz a visita e explica cada área.</p>
+              <ul class="link-list">
+                <li><a href="#/inicio"><i data-lucide="home"></i><span>Início</span><small>Apresentação do assistente e vitrine de projetos</small></a></li>
+                <li><a href="#/projetos"><i data-lucide="layout-grid"></i><span>Projetos</span><small>Cartões com os projetos em desenvolvimento</small></a></li>
+                <li><a href="#/recursos"><i data-lucide="layers"></i><span>Recursos</span><small>O que a interface oferece hoje e o que está por vir</small></a></li>
+                <li><a href="#/ajuda"><i data-lucide="life-buoy"></i><span>Ajuda</span><small>Como navegar e quais comandos o assistente entende</small></a></li>
+              </ul>
+            </section>
+
+            <section class="panel">
+              <h2 class="panel-title">Estado atual</h2>
+              <p class="panel-text">Transparência sobre o que já funciona e o que ainda é planejado.</p>
+              <ul class="roadmap">
+                <li><span>Frontend · interface, navegação e chat</span><em class="tag tag--done">Concluído</em></li>
+                <li><span>Integração com IA por API (Node.js + Groq)</span><em class="tag tag--done">Concluído</em></li>
+                <li><span>Reconhecimento e síntese de voz</span><em class="tag tag--done">Concluído</em></li>
+                <li><span>MediaPipe · mãos e rosto</span><em class="tag">Próxima etapa</em></li>
+                <li><span>Banco de dados e cadastro de projetos</span><em class="tag">Planejado</em></li>
+              </ul>
+            </section>
+          </div>
+
+          <section class="panel">
+            <h2 class="panel-title">Como este frontend foi construído</h2>
+            <p class="panel-text">HTML5, CSS3 e JavaScript puro no frontend, com backend em Node.js + Express e IA via Groq. A estrutura separa navegação, projetos, chat, voz e efeitos visuais.</p>
+            <div class="chip-row">
+              <span class="chip chip--static">HTML5</span>
+              <span class="chip chip--static">CSS3</span>
+              <span class="chip chip--static">JavaScript</span>
+              <span class="chip chip--static">Node.js</span>
+              <span class="chip chip--static">Express</span>
+              <span class="chip chip--static">Groq</span>
+              <span class="chip chip--static">Lucide Icons</span>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ===================== RECURSOS ===================== -->
+      <section class="view" id="view-recursos" data-view="recursos" aria-label="Página de recursos" hidden>
+        <div class="layout layout--single">
+          <div class="page-head">
+            <div>
+              <span class="eyebrow">// Plataforma</span>
+              <h1 tabindex="-1">Recursos</h1>
+              <p>O que a experiência oferece hoje — e o que está sendo preparado.</p>
+            </div>
+          </div>
+
+          <div class="resource-grid">
+            <article class="panel resource-card">
+              <span class="resource-icon"><i data-lucide="brain-circuit"></i></span>
+              <h2 class="panel-title">Assistente Inteligente</h2>
+              <p class="panel-text">O JARVIS usa um modelo de IA da Groq para conversar em português, com base institucional do ICS e memória de conversa.</p>
+              <em class="tag tag--done">Disponível</em>
+            </article>
+
+            <article class="panel resource-card">
+              <span class="resource-icon"><i data-lucide="monitor"></i></span>
+              <h2 class="panel-title">Interface Moderna</h2>
+              <p class="panel-text">Layout holográfico responsivo, com painéis translúcidos, animações leves e suporte a preferência por movimento reduzido.</p>
+              <em class="tag tag--done">Disponível</em>
+            </article>
+
+            <article class="panel resource-card">
+              <span class="resource-icon"><i data-lucide="cpu"></i></span>
+              <h2 class="panel-title">Tecnologia de Ponta</h2>
+              <p class="panel-text">A base está organizada para receber MediaPipe Hand Landmarker e Face Landmarker e o reconhecimento de gestos.</p>
+              <em class="tag">Planejado</em>
+            </article>
+
+            <article class="panel resource-card">
+              <span class="resource-icon"><i data-lucide="rocket"></i></span>
+              <h2 class="panel-title">Experiência Inovadora</h2>
+              <p class="panel-text">Conversa por texto e voz em português, esfera holográfica que reage ao estado real do assistente e navegação por comandos.</p>
+              <em class="tag tag--done">Disponível</em>
+            </article>
+          </div>
+
+          <section class="panel info-band">
+            <span class="info-band-icon" aria-hidden="true"><i data-lucide="plug-zap"></i></span>
+            <div class="info-band-text">
+              <h2 class="panel-title">Cérebro conectado</h2>
+              <p class="panel-text">O JARVIS já conversa com um modelo de IA real. As próximas etapas são MediaPipe (gestos), banco de dados e cadastro definitivo dos projetos.</p>
+            </div>
+            <a class="btn btn-ghost" href="#/sobre">
+              <span>Ver estado atual</span>
+              <i data-lucide="arrow-right"></i>
+            </a>
+          </section>
+        </div>
+      </section>
+
+      <!-- ===================== AJUDA ===================== -->
+      <section class="view" id="view-ajuda" data-view="ajuda" aria-label="Página de ajuda" hidden>
+        <div class="layout layout--single">
+          <div class="page-head">
+            <div>
+              <span class="eyebrow">// Suporte</span>
+              <h1 tabindex="-1">Ajuda e comandos</h1>
+              <p>Tudo o que você pode fazer no site — e o que o JARVIS entende hoje.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <section class="panel">
+              <h2 class="panel-title">Como navegar</h2>
+              <ol class="steps">
+                <li><strong>Menu lateral:</strong> troque entre Início, Projetos, Sobre, Recursos e Ajuda.</li>
+                <li><strong>Chat inferior:</strong> digite uma pergunta, use o microfone ou clique em um comando pronto.</li>
+                <li><strong>Cartões de projeto:</strong> use o botão “Explorar” para abrir os detalhes.</li>
+              </ol>
+            </section>
+
+            <section class="panel">
+              <h2 class="panel-title">Comandos do assistente</h2>
+              <p class="panel-text">Clique em um comando para enviá-lo ao chat.</p>
+              <div class="chip-row">
+                <button class="chip" type="button" data-command="Quem é você?">Quem é você?</button>
+                <button class="chip" type="button" data-command="O que é o ICS?">O que é o ICS?</button>
+                <button class="chip" type="button" data-command="Quais atividades são oferecidas?">Quais atividades são oferecidas?</button>
+                <button class="chip" type="button" data-command="Como faço para realizar minha matrícula?">Como faço a matrícula?</button>
+                <button class="chip" type="button" data-command="Quais projetos existem?">Quais projetos existem?</button>
+                <button class="chip" type="button" data-command="Me mostre os projetos.">Me mostre os projetos.</button>
+                <button class="chip" type="button" data-command="O que tem neste site?">O que tem neste site?</button>
+                <button class="chip" type="button" data-command="Me fale sobre os recursos.">Me fale sobre os recursos.</button>
+                <button class="chip" type="button" data-command="Me leve para a página inicial.">Me leve para a página inicial.</button>
+              </div>
+            </section>
+          </div>
+
+          <section class="panel">
+            <h2 class="panel-title">Perguntas frequentes</h2>
+
+            <details class="faq">
+              <summary>O assistente usa inteligência artificial?</summary>
+              <p>Sim. O JARVIS usa um modelo de IA da Groq através de um backend em Node.js, com uma base de conhecimento oficial do ICS e memória de conversa.</p>
+            </details>
+            <details class="faq">
+              <summary>O JARVIS consegue falar e ouvir?</summary>
+              <p>Sim, quando o navegador suporta a Web Speech API. O microfone fica no campo de mensagem e o botão de alto-falante ativa ou desativa as respostas faladas. Se não houver suporte, o chat por texto continua funcionando.</p>
+            </details>
+            <details class="faq">
+              <summary>Preciso de conexão com a internet?</summary>
+              <p>Sim: a IA roda no servidor e depende da internet para consultar a Groq. As fontes e os ícones também são carregados pela web.</p>
+            </details>
+            <details class="faq">
+              <summary>Como adiciono um projeto novo?</summary>
+              <p>Edite o array <code>projects</code> em <code>js/projects.js</code>. Os cartões das duas páginas são gerados a partir dele automaticamente.</p>
+            </details>
+            <details class="faq">
+              <summary>Funciona no celular?</summary>
+              <p>Sim. O menu vira um painel deslizante, os cartões se reorganizam e o chat permanece acessível na parte inferior da tela.</p>
+            </details>
+          </section>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <section class="chat-panel" id="chatPanel" aria-label="Conversa com o JARVIS AI" aria-hidden="true">
+    <header class="chat-panel-head">
+      <div class="chat-panel-title">
+        <span class="chat-badge" aria-hidden="true"><i data-lucide="sparkles"></i></span>
+        <div>
+          <strong>JARVIS AI</strong>
+          <small id="chatStatus">Conectando ao servidor...</small>
+        </div>
+      </div>
+      <div class="chat-panel-actions">
+        <label class="voice-select-label" for="voiceSelect">Voz</label>
+        <select id="voiceSelect" class="voice-select" aria-label="Selecionar voz do JARVIS"><option value="">Voz padrão</option></select>
+        <button class="icon-btn" id="voicePreview" type="button" title="Ouvir prévia da voz" aria-label="Ouvir prévia da voz"><i data-lucide="play"></i></button>
+        <button class="icon-btn" id="voiceModeClose" type="button" title="Encerrar modo de voz" aria-label="Encerrar conversa por voz" hidden><i data-lucide="phone-off"></i></button>
+        <button class="icon-btn" id="chatVoice" type="button" aria-label="Desativar respostas por voz" aria-pressed="true" title="Voz ativada">
+          <i data-lucide="volume-2"></i>
+        </button>
+        <button class="icon-btn" id="chatNew" type="button" aria-label="Iniciar nova conversa" title="Nova conversa">
+          <i data-lucide="rotate-ccw"></i>
+        </button>
+        <button class="icon-btn" id="chatClear" type="button" aria-label="Limpar conversa" title="Limpar conversa">
+          <i data-lucide="trash-2"></i>
+        </button>
+        <button class="icon-btn" id="chatClose" type="button" aria-label="Fechar conversa">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+    </header>
+
+    <div class="chat-log" id="chatLog" role="log" aria-live="polite" aria-relevant="additions text"></div>
+  </section>
+
+  <section class="voice-mode" id="voiceMode" aria-live="polite" aria-label="Modo de conversa por voz" hidden>
+    <div class="voice-mode-orb" aria-hidden="true"><span></span><span></span><span></span></div>
+    <p class="voice-mode-brand">JARVIS AI</p>
+    <p class="voice-mode-status" id="voiceModeStatus">Pronto para ouvir</p>
+    <button class="voice-mode-end" id="voiceModeEnd" type="button"><i data-lucide="phone-off"></i> Encerrar conversa</button>
+  </section>
+
+  <form class="chat-dock" id="chatForm" autocomplete="off">
+    <div class="chat-dock-inner">
+      <div class="chat-form">
+        <span class="chat-form-icon" aria-hidden="true"><i data-lucide="scan-line"></i></span>
+        <label class="sr-only" for="chatInput">Mensagem para o JARVIS</label>
+        <input id="chatInput" name="message" type="text" placeholder="Pergunte ao JARVIS..." maxlength="500">
+        <button class="chat-mic" id="chatMic" type="button" aria-label="Falar com o JARVIS" aria-pressed="false" title="Falar com o JARVIS">
+          <i data-lucide="mic"></i>
+        </button>
+        <button class="chat-send" id="chatSend" type="submit" aria-label="Enviar mensagem">
+          <i data-lucide="send"></i>
+        </button>
+      </div>
+    </div>
+  </form>
+
+  <dialog class="modal" id="projectDialog" aria-labelledby="projectDialogTitle">
+    <div class="modal-head">
+      <span class="eyebrow">// Projeto</span>
+      <button class="icon-btn" type="button" data-close-dialog aria-label="Fechar detalhes">
+        <i data-lucide="x"></i>
+      </button>
+    </div>
+    <div class="modal-art" data-dialog-art></div>
+    <div class="modal-body">
+      <h2 id="projectDialogTitle" data-dialog-title>Projeto</h2>
+      <p class="modal-status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span data-dialog-status>Em desenvolvimento</span>
+      </p>
+      <p class="panel-text" data-dialog-desc></p>
+      <p class="notice notice--soft">
+        <i data-lucide="info"></i>
+        <span>Cartão demonstrativo: os dados definitivos serão adicionados quando forem fornecidos.</span>
+      </p>
+      <div class="modal-foot">
+        <span class="modal-link" data-dialog-url>Link: não informado</span>
+        <button class="btn btn-primary" type="button" data-close-dialog>Fechar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <noscript>
+    <div class="noscript">Este site precisa de JavaScript ativado para exibir o assistente e navegar entre as seções.</div>
+  </noscript>
+
+  <script defer src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script type="module" src="js/main.js?v=2"></script>
+</body>
+</html>

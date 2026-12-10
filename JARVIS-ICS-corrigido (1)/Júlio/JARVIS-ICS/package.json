@@ -1,0 +1,11 @@
+{
+  "name": "jarvis-ics",
+  "version": "1.0.0",
+  "private": true,
+  "description": "JARVIS AI - Instituto Café Solidário (Frontend + Backend)",
+  "scripts": {
+    "dev": "node start-all.js",
+    "backend": "node backend/src/server.js",
+    "frontend": "npx http-server -p 5500 -o"
+  }
+}
