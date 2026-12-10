@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TELECINESE Workbench 3D</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-name">TELECINESE</span>
+          <span class="brand-sub">WORKBENCH 3D</span>
+        </div>
+        <nav class="menus" id="menus">
+          <div class="menu" data-menu="arquivo">
+            <button class="menu-btn">Arquivo</button>
+            <div class="menu-drop">
+              <button data-action="new-project">Novo projeto</button>
+              <button data-action="export-scene">Exportar cena (JSON)</button>
+              <div class="menu-sep"></div>
+              <button data-action="reset-scene">Limpar cena</button>
+            </div>
+          </div>
+          <div class="menu" data-menu="projeto">
+            <button class="menu-btn">Projeto</button>
+            <div class="menu-drop">
+              <button data-action="reset-scene">Resetar cena</button>
+              <button data-action="delete-selected">Remover objeto selecionado (Del)</button>
+              <button data-action="frame-scene">Centralizar visualização</button>
+            </div>
+          </div>
+          <div class="menu" data-menu="biblioteca">
+            <button class="menu-btn">Biblioteca</button>
+            <div class="menu-drop">
+              <button data-action="toggle-library">Mostrar/Ocultar biblioteca (L)</button>
+              <button data-action="insert-selected">Inserir modelo selecionado</button>
+            </div>
+          </div>
+          <div class="menu" data-menu="visualizacao">
+            <button class="menu-btn">Visualização</button>
+            <div class="menu-drop">
+              <button data-action="toggle-grid">Alternar grade</button>
+              <button data-action="toggle-axes">Alternar eixos</button>
+              <button data-action="reset-camera">Resetar câmera</button>
+              <button data-action="frame-scene">Enquadrar cena</button>
+              <button data-action="toggle-wireframe">Alternar wireframe/sólido</button>
+            </div>
+          </div>
+          <div class="menu" data-menu="config">
+            <button class="menu-btn">Configurações</button>
+            <div class="menu-drop">
+              <button data-action="toggle-gestures">Ativar/Desativar gestos (G)</button>
+              <button data-action="toggle-camera">Câmera on/off (C)</button>
+              <button data-action="toggle-preview">Prévia da câmera (P)</button>
+            </div>
+          </div>
+        </nav>
+        <div class="topbar-right">
+          <span class="mode-label">Modo: Modelagem 3D</span>
+          <span class="status-dot" id="gesture-dot" title="Controle por gestos"></span>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <aside class="panel panel-left" id="library-panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">Biblioteca de Modelos</div>
+              <div class="panel-sub">Modelos 3D locais para demonstração</div>
+            </div>
+            <span class="pill" id="lib-count">0 itens</span>
+          </div>
+          <div class="library-body">
+            <div class="categories">
+              <div class="section-label">CATEGORIAS</div>
+              <div id="category-list" class="category-list"></div>
+            </div>
+            <div class="catalog">
+              <div class="catalog-grid" id="catalog-grid"></div>
+            </div>
+          </div>
+          <div class="panel-footer">
+            <div class="footer-info">
+              <div id="lib-selected" class="muted">Nenhum modelo selecionado.</div>
+              <div id="lib-status" class="dim">Clique para selecionar. Duplo clique para inserir na cena.</div>
+            </div>
+            <button class="btn-primary" id="btn-insert">Inserir na cena</button>
+          </div>
+        </aside>
+
+        <main class="viewport-wrap">
+          <div class="viewport-toolbar">
+            <div class="viewport-title">Viewport 3D <span class="dim">| Perspectiva</span></div>
+            <div class="viewport-actions">
+              <button class="btn-ghost" data-action="reset-camera">Reset</button>
+              <button class="btn-ghost" data-action="frame-scene">Enquadrar</button>
+              <button class="btn-ghost" data-action="toggle-grid" id="btn-grid">Grade</button>
+              <button class="btn-ghost" data-action="toggle-axes" id="btn-axes">Eixos</button>
+            </div>
+          </div>
+          <div id="viewport" class="viewport">
+            <div class="viewport-hint" id="viewport-hint">
+              <div class="hint-title">Nenhum objeto na cena</div>
+              <div class="hint-sub">Selecione um modelo na biblioteca e clique em "Inserir na cena".</div>
+            </div>
+            <div class="viewport-overlay-bottom">
+              <span id="viewport-status">Pronto</span>
+              <span id="viewport-stats" class="dim"></span>
+            </div>
+            <div class="camera-preview hidden" id="camera-preview">
+              <div class="camera-preview-header">
+                <span>Câmera / Rastreamento</span>
+                <span class="cam-dot" id="cam-dot"></span>
+              </div>
+              <div class="camera-preview-body">
+                <video id="webcam" autoplay playsinline muted></video>
+                <canvas id="hand-overlay" width="320" height="240"></canvas>
+              </div>
+              <div class="camera-preview-foot" id="camera-status-text">Câmera desligada</div>
+            </div>
+          </div>
+        </main>
+
+        <aside class="panel panel-right">
+          <div class="panel-section">
+            <div class="panel-header compact">
+              <div class="panel-title">Propriedades</div>
+            </div>
+            <div class="properties" id="properties">
+              <div class="prop-empty muted">Nenhum objeto selecionado.</div>
+            </div>
+          </div>
+          <div class="panel-section gesture-section">
+            <div class="panel-header compact">
+              <div class="panel-title">Painel de Gestos</div>
+            </div>
+            <div class="gesture-panel" id="gesture-panel">
+              <div class="gesture-row"><span class="label">Estado da câmera</span><span class="value" id="g-camera">Indisponível (web demo)</span></div>
+              <div class="gesture-row"><span class="label">Mãos detectadas</span><span class="value" id="g-hands">Não</span></div>
+              <div class="gesture-row"><span class="label">Gesto reconhecido</span><span class="value" id="g-gesture">nenhum</span></div>
+              <div class="gesture-row"><span class="label">Objeto selecionado</span><span class="value" id="g-selected">Nenhum</span></div>
+              <div class="gesture-row"><span class="label">Modo escala (joinha)</span><span class="value" id="g-resize">inativo</span></div>
+              <div class="gesture-row"><span class="label">Controle por gestos</span><span class="value" id="g-control">OFF</span></div>
+              <div class="gesture-note dim">Gestos: joinha = ativa/desativa modo escala (2 mãos). Pinça = pegar/arrastar/colocar. Mão aberta = rotacionar. Dois dedos = zoom. Punho = cancelar.</div>
+            </div>
+          </div>
+        </aside>
+        <div class="hand-cursor hidden" id="hand-cursor"><span id="hand-cursor-label">cursor</span></div>
+      </div>
+
+      <footer class="statusbar">
+        <div class="status-left">
+          <span>Projeto: demonstração local</span>
+          <span class="sep">|</span>
+          <span id="sb-objects">Objetos: 0</span>
+          <span class="sep">|</span>
+          <span id="sb-selected">Selecionado: Nenhum</span>
+          <span class="sep">|</span>
+          <span id="sb-mode">Controle: Mouse/Teclado</span>
+        </div>
+        <div class="status-right">
+          <span id="sb-fps">FPS: --</span>
+          <span class="sep">|</span>
+          <span id="sb-gestures">Gestos: OFF</span>
+        </div>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,12 @@
+{
+    "camera_index": 0,
+    "camera_width": 640,
+    "camera_height": 480,
+    "mirror_camera": true,
+    "gravity": 420.0,
+    "max_particles": 700,
+    "body_count": 11,
+    "screen_width": 1200,
+    "screen_height": 720,
+    "fps_limit": 60
+}

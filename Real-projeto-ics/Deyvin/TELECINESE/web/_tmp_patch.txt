@@ -1,0 +1,30 @@
+﻿    if (resizeByPinch || resizeByMode) {
+      const a = lms[0][8], b = lms[1][8];
+      const dist = Math.hypot(a.x-b.x, a.y-b.y);
+      const sel = getSelectedObject();
+      if (sel) {
+        if (!handState.resizeActive) {
+          handState.resizeActive = true;
+          handState.resizeStartDist = Math.max(0.05, dist);
+          handState.resizeStartScale = sel.scale.x;
+          setStatus(`Redimensionando: ${sel.userData.name}`);
+        }
+        const ratio = dist / Math.max(0.05, handState.resizeStartDist);
+        const newScale = Math.max(0.25, Math.min(4, handState.resizeStartScale * ratio));
+        sel.scale.setScalar(newScale);
+        updateProperties();
+        state.resizeActive = true;
+        state.gestureName = resizeByPinch ? 'redimensionamento (2 pinÃ§as)' : 'modo escala (2 mÃ£os)';
+        updateGesturePanel();
+        const midX = 1 - ((a.x+b.x)/2); // mirror for cursor
+        positionHandCursor(midX, (a.y+b.y)/2, 'redimensionar (2 mÃ£os)');
+        // No modo escala armado, consome o frame para evitar conflito com gestos de 1 mÃ£o.
+        if (resizeByPinch || resizeByMode) return;
+      }
+    } else {
+      if (handState.resizeActive) {
+        handState.resizeActive = false;
+        state.resizeActive = false;
+        setStatus('Redimensionamento finalizado.');
+      }
+    }

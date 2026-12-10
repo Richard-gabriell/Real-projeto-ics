@@ -1,0 +1,563 @@
+"""Interface visual da Biblioteca de Figuras 3D (MVP).
+
+Renderiza um overlay dentro da janela principal do Pygame, com:
+- Painel lateral de categorias
+- Grade de miniaturas (cards)
+- Seleção por mouse e por gesto (Interaction)
+- Estado da figura selecionada
+
+Não modifica nenhum módulo existente. Usa apenas cores/utilitários
+do projeto (effects.COLORS) e o tipo Interaction do hand_tracking.
+"""
+
+from __future__ import annotations
+
+import math
+import os
+from typing import Optional
+
+import pygame
+
+try:
+    from effects import COLORS, draw_glow
+except ImportError:
+    from ..effects import COLORS, draw_glow
+
+from .demo_data import load_demo_categories, load_demo_figures
+from .models import Figure, LibraryState
+
+
+# --- Layout constants ---
+PANEL_MARGIN = 40
+SIDEBAR_WIDTH = 150
+CARD_W = 128
+CARD_H = 142
+CARD_THUMB = 84
+CARD_GAP = 12
+GRID_COLS = 2
+
+
+class LibraryUI:
+    """UI da biblioteca integrada à janela principal (overlay Pygame).
+
+    Uso:
+        library = LibraryUI(screen_size)
+        library.handle_event(event)   # mouse clicks / movement
+        library.update(interaction)   # gesto/pointer (opcional)
+        library.draw(surface)         # desenha overlay
+    """
+
+    def __init__(
+        self,
+        screen_size: tuple[int, int],
+        on_select=None,
+        on_open=None,
+    ) -> None:
+        self.screen_size = screen_size
+        self.state = LibraryState()
+        self._load_demo_data()
+
+        # Callbacks para comunicação com a aplicação principal (opcionais)
+        self.on_select = on_select
+        self.on_open = on_open
+
+        # Estado de interação
+        self._hover_category: Optional[str] = None
+        self._hover_figure_id: Optional[str] = None
+        self._pointer: tuple[float, float] = (0.0, 0.0)
+        self._pinch_was_active = False  # debounce para gesto de pinça
+
+        # Cache de miniaturas (superfícies) para evitar recarregar
+        self._thumb_cache: dict[str, pygame.Surface] = {}
+        self._placeholder_cache: dict[str, pygame.Surface] = {}
+
+        # Fonte (lazy init para não depender de pygame.font antes do init)
+        self._fonts_ready = False
+        self._font_title: Optional[pygame.font.Font] = None
+        self._font_label: Optional[pygame.font.Font] = None
+        self._font_small: Optional[pygame.font.Font] = None
+
+    # ------------------------------------------------------------------
+    # Dados
+    # ------------------------------------------------------------------
+
+    def _load_demo_data(self) -> None:
+        self.state.figures = load_demo_figures()
+        self.state.categories = load_demo_categories(self.state.figures)
+        self.state.active_category = "Todas"
+        self.state.selected_figure = None
+
+    @property
+    def selected_figure(self) -> Optional[Figure]:
+        return self.state.selected_figure
+
+    @property
+    def opened_figure(self) -> Optional[Figure]:
+        return self.state.opened_figure
+
+    def select_figure(self, figure: Optional[Figure], source: str = "mouse") -> None:
+        """Seleciona uma figura e notifica a aplicação principal."""
+        self.state.selected_figure = figure
+        if figure is None:
+            self.state.status_message = "Seleção limpa."
+        else:
+            self.state.status_message = f"Figura selecionada: {figure.name} ({figure.category})"
+        if callable(self.on_select):
+            self.on_select(figure, source)
+
+    def open_selected_figure(self, source: str = "mouse") -> Optional[Figure]:
+        """Marca a figura selecionada como 'aberta/inserida' (MVP local)."""
+        fig = self.state.selected_figure
+        if fig is None:
+            self.state.status_message = "Nenhuma figura selecionada para inserir."
+            return None
+        self.state.opened_figure = fig
+        self.state.status_message = f"Inserida na cena para uso: {fig.name} ({fig.category})"
+        if callable(self.on_open):
+            self.on_open(fig, source)
+        return fig
+
+    def resize(self, screen_size: tuple[int, int]) -> None:
+        self.screen_size = screen_size
+
+    # ------------------------------------------------------------------
+    # Fontes
+    # ------------------------------------------------------------------
+
+    def _ensure_fonts(self) -> None:
+        if self._fonts_ready:
+            return
+        if not pygame.font.get_init():
+            pygame.font.init()
+        try:
+            self._font_title = pygame.font.SysFont("Segoe UI, Consolas, Arial", 28, bold=True)
+            self._font_label = pygame.font.SysFont("Segoe UI, Consolas, Arial", 16, bold=True)
+            self._font_small = pygame.font.SysFont("Segoe UI, Consolas, Arial", 13)
+        except Exception:
+            self._font_title = pygame.font.Font(None, 30)
+            self._font_label = pygame.font.Font(None, 18)
+            self._font_small = pygame.font.Font(None, 14)
+        self._fonts_ready = True
+
+    # ------------------------------------------------------------------
+    # Layout helpers
+    # ------------------------------------------------------------------
+
+    def _panel_rect(self) -> pygame.Rect:
+        # Modo painel lateral profissional (preserva conteúdo da biblioteca)
+        w, h = self.screen_size
+        left = 10
+        top = 54
+        width = min(470, max(390, int(w * 0.34)))
+        height = h - top - 34
+        return pygame.Rect(left, top, width, height)
+
+    def _category_rects(self) -> list[tuple[pygame.Rect, str]]:
+        panel = self._panel_rect()
+        x = panel.x + 16
+        y = panel.y + 70
+        rects: list[tuple[pygame.Rect, str]] = []
+        for cat in self.state.categories:
+            rect = pygame.Rect(x, y, SIDEBAR_WIDTH - 24, 34)
+            rects.append((rect, cat))
+            y += 40
+        return rects
+
+    def _visible_figures(self) -> list[Figure]:
+        if self.state.active_category == "Todas":
+            return list(self.state.figures)
+        return [f for f in self.state.figures if f.category == self.state.active_category]
+
+    def _card_rects(self) -> list[tuple[pygame.Rect, Figure]]:
+        panel = self._panel_rect()
+        start_x = panel.x + SIDEBAR_WIDTH + 24
+        start_y = panel.y + 70
+        rects: list[tuple[pygame.Rect, Figure]] = []
+        figures = self._visible_figures()
+        for i, fig in enumerate(figures):
+            col = i % GRID_COLS
+            row = i // GRID_COLS
+            x = start_x + col * (CARD_W + CARD_GAP)
+            y = start_y + row * (CARD_H + CARD_GAP)
+            rect = pygame.Rect(x, y, CARD_W, CARD_H)
+            # Clip to panel bottom
+            if rect.bottom <= panel.bottom - 20:
+                rects.append((rect, fig))
+        return rects
+
+    # ------------------------------------------------------------------
+    # Eventos (mouse)
+    # ------------------------------------------------------------------
+
+    def handle_event(self, event: pygame.event.Event) -> bool:
+        """Processa eventos de mouse. Retorna True se consumiu o evento."""
+        if event.type == pygame.MOUSEMOTION:
+            self._pointer = (float(event.pos[0]), float(event.pos[1]))
+            self._update_hover()
+            return True
+
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            self._pointer = (float(event.pos[0]), float(event.pos[1]))
+            # Duplo clique abre/insere a figura já selecionada (ação funcional MVP)
+            if getattr(event, "clicks", 1) >= 2:
+                clicked = self._hit_test_figure(self._pointer)
+                if clicked is not None:
+                    self.select_figure(clicked, source="mouse")
+                    self.open_selected_figure(source="mouse")
+                    return True
+            return self._handle_click(self._pointer)
+
+        return False
+
+    def _update_hover(self) -> None:
+        px, py = self._pointer
+        self._hover_category = None
+        self._hover_figure_id = None
+
+        for rect, cat in self._category_rects():
+            if rect.collidepoint(px, py):
+                self._hover_category = cat
+                return
+
+        for rect, fig in self._card_rects():
+            if rect.collidepoint(px, py):
+                self._hover_figure_id = fig.id
+                return
+
+    def _hit_test_figure(self, pos: tuple[float, float]) -> Optional[Figure]:
+        px, py = pos
+        for rect, fig in self._card_rects():
+            if rect.collidepoint(px, py):
+                return fig
+        return None
+
+    def _action_button_rect(self) -> pygame.Rect:
+        panel = self._panel_rect()
+        return pygame.Rect(panel.right - 170, panel.bottom - 42, 150, 30)
+
+    def _handle_click(self, pos: tuple[float, float]) -> bool:
+        px, py = pos
+        panel = self._panel_rect()
+        if not panel.collidepoint(px, py):
+            return False
+
+        # Botão de ação (abrir/inserir figura selecionada)
+        action_rect = self._action_button_rect()
+        if action_rect.collidepoint(px, py):
+            self.open_selected_figure(source="mouse")
+            return True
+
+        # Categorias
+        for rect, cat in self._category_rects():
+            if rect.collidepoint(px, py):
+                self.state.active_category = cat
+                self.state.status_message = f"Categoria: {cat}"
+                return True
+
+        # Figuras
+        clicked = self._hit_test_figure(pos)
+        if clicked is not None:
+            self.select_figure(clicked, source="mouse")
+            return True
+
+        return True  # consumiu clique dentro do painel
+
+    # ------------------------------------------------------------------
+    # Atualização por gesto (Interaction do HandTracker)
+    # ------------------------------------------------------------------
+
+    def update(self, interaction) -> None:
+        """Atualiza o ponteiro e seleção via gesto (pinça).
+
+        Espera um objeto com campos: x, y, active, source (como Interaction).
+        As coordenadas x/y devem estar normalizadas (0..1).
+        """
+        if interaction is None:
+            self._pinch_was_active = False
+            return
+
+        # Converte coordenadas normalizadas para pixels
+        w, h = self.screen_size
+        px = float(interaction.x) * w
+        py = float(interaction.y) * h
+        self._pointer = (px, py)
+        self._update_hover()
+
+        # Detecta "clique" por pinça (borda de subida)
+        is_pinching = bool(getattr(interaction, "active", False)) and getattr(
+            interaction, "source", ""
+        ) == "mão"
+        if is_pinching and not self._pinch_was_active:
+            self._handle_gesture_pinch(self._pointer)
+        self._pinch_was_active = is_pinching
+
+    def _handle_gesture_pinch(self, pos: tuple[float, float]) -> bool:
+        """Ação de pinça: seleciona categoria/figura ou abre se já selecionada."""
+        px, py = pos
+        panel = self._panel_rect()
+        if not panel.collidepoint(px, py):
+            return False
+
+        action_rect = self._action_button_rect()
+        if action_rect.collidepoint(px, py):
+            self.open_selected_figure(source="mão")
+            return True
+
+        for rect, cat in self._category_rects():
+            if rect.collidepoint(px, py):
+                self.state.active_category = cat
+                self.state.status_message = f"Categoria: {cat}"
+                return True
+
+        clicked = self._hit_test_figure(pos)
+        if clicked is not None:
+            # Pinça na mesma figura já selecionada = ação funcional (abrir/inserir)
+            if self.state.selected_figure and self.state.selected_figure.id == clicked.id:
+                self.open_selected_figure(source="mão")
+            else:
+                self.select_figure(clicked, source="mão")
+            return True
+
+        return True
+
+    # ------------------------------------------------------------------
+    # Render
+    # ------------------------------------------------------------------
+
+    def draw(self, surface: pygame.Surface) -> None:
+        """Desenha o painel da biblioteca (modo profissional)."""
+        self._ensure_fonts()
+        panel = self._panel_rect()
+
+        # Painel principal (sem overlay escuro para não parecer jogo)
+        panel_surf = pygame.Surface((panel.width, panel.height), pygame.SRCALPHA)
+        panel_surf.fill((38, 42, 48, 245))
+        pygame.draw.rect(panel_surf, (75, 85, 95), panel_surf.get_rect(), 1, border_radius=6)
+        pygame.draw.rect(panel_surf, (70, 130, 190), (0, 0, panel.width, 3), border_radius=2)
+        surface.blit(panel_surf, panel.topleft)
+
+        self._draw_header(surface, panel)
+        self._draw_categories(surface, panel)
+        self._draw_cards(surface, panel)
+        self._draw_footer(surface, panel)
+        self._draw_pointer(surface)
+
+    def _draw_header(self, surface: pygame.Surface, panel: pygame.Rect) -> None:
+        assert self._font_title and self._font_small
+        title = self._font_title.render("BIBLIOTECA DE MODELOS", True, COLORS["text"])
+        surface.blit(title, (panel.x + 20, panel.y + 18))
+
+        subtitle = self._font_small.render(
+            "Clique/pinça: selecionar · Duplo clique ou botao: inserir na area de trabalho · L: fechar",
+            True,
+            COLORS["secondary"],
+        )
+        surface.blit(subtitle, (panel.x + 22, panel.y + 48))
+
+        # Contador
+        count_text = self._font_small.render(
+            f"{len(self._visible_figures())} figura(s)",
+            True,
+            COLORS["text"],
+        )
+        surface.blit(count_text, (panel.right - count_text.get_width() - 20, panel.y + 24))
+
+    def _draw_categories(self, surface: pygame.Surface, panel: pygame.Rect) -> None:
+        assert self._font_label and self._font_small
+        label = self._font_label.render("CATEGORIAS", True, COLORS["secondary"])
+        surface.blit(label, (panel.x + 20, panel.y + 54))
+
+        for rect, cat in self._category_rects():
+            is_active = cat == self.state.active_category
+            is_hover = cat == self._hover_category
+
+            bg_color = (*COLORS["primary"], 90) if is_active else (*COLORS["background"], 120)
+            border_color = COLORS["secondary"] if (is_active or is_hover) else (*COLORS["primary"], 100)
+
+            cat_surf = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
+            cat_surf.fill(bg_color)
+            pygame.draw.rect(cat_surf, border_color, cat_surf.get_rect(), 1, border_radius=6)
+            surface.blit(cat_surf, rect.topleft)
+
+            text_color = COLORS["text"] if (is_active or is_hover) else (*COLORS["text"][:3],)
+            text = self._font_small.render(cat, True, text_color)
+            text_rect = text.get_rect(midleft=(rect.x + 12, rect.centery))
+            surface.blit(text, text_rect)
+
+            if is_active:
+                pygame.draw.circle(surface, COLORS["secondary"], (rect.right - 12, rect.centery), 3)
+
+    def _draw_cards(self, surface: pygame.Surface, panel: pygame.Rect) -> None:
+        assert self._font_label and self._font_small
+        figures = self._visible_figures()
+        if not figures:
+            empty = self._font_label.render("Nenhuma figura nesta categoria.", True, COLORS["text"])
+            surface.blit(empty, (panel.x + SIDEBAR_WIDTH + 40, panel.y + 120))
+            return
+
+        for rect, fig in self._card_rects():
+            self._draw_card(surface, rect, fig)
+
+    def _draw_card(self, surface: pygame.Surface, rect: pygame.Rect, fig: Figure) -> None:
+        assert self._font_small and self._font_label
+        is_selected = self.state.selected_figure is not None and self.state.selected_figure.id == fig.id
+        is_hover = self._hover_figure_id == fig.id
+
+        # Card background
+        card = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
+        bg_alpha = 200 if is_selected else 140
+        card.fill((*COLORS["background"], bg_alpha))
+        border = COLORS["secondary"] if (is_selected or is_hover) else (*COLORS["primary"], 120)
+        border_w = 2 if is_selected else 1
+        pygame.draw.rect(card, border, card.get_rect(), border_w, border_radius=8)
+        surface.blit(card, rect.topleft)
+
+        # Glow on selection
+        if is_selected:
+            draw_glow(surface, rect.center, max(rect.width, rect.height) * 0.55, COLORS["secondary"], 0.18)
+
+        # Thumbnail area
+        thumb_rect = pygame.Rect(rect.x + (rect.width - CARD_THUMB) // 2, rect.y + 10, CARD_THUMB, CARD_THUMB)
+        self._draw_thumbnail(surface, thumb_rect, fig)
+
+        # Name
+        name = self._font_small.render(fig.name, True, COLORS["text"])
+        name_rect = name.get_rect(midtop=(rect.centerx, thumb_rect.bottom + 8))
+        surface.blit(name, name_rect)
+
+        # Category tag
+        cat = self._font_small.render(fig.category, True, COLORS["secondary"])
+        cat_rect = cat.get_rect(midtop=(rect.centerx, name_rect.bottom + 2))
+        surface.blit(cat, cat_rect)
+
+        # Selected badge
+        if is_selected:
+            badge = self._font_small.render("SELECIONADA", True, COLORS["secondary"])
+            badge_rect = badge.get_rect(midbottom=(rect.centerx, rect.bottom - 4))
+            surface.blit(badge, badge_rect)
+
+    def _draw_thumbnail(self, surface: pygame.Surface, rect: pygame.Rect, fig: Figure) -> None:
+        """Desenha thumbnail da figura (ou placeholder gerado)."""
+        thumb = self._get_thumbnail(fig, rect.size)
+        surface.blit(thumb, rect.topleft)
+        pygame.draw.rect(surface, (*COLORS["primary"], 100), rect, 1, border_radius=6)
+
+    def _get_thumbnail(self, fig: Figure, size: tuple[int, int]) -> pygame.Surface:
+        key = f"{fig.id}:{size[0]}x{size[1]}"
+        if key in self._thumb_cache:
+            return self._thumb_cache[key]
+
+        # Tenta carregar arquivo local se existir
+        if fig.thumbnail and os.path.exists(fig.thumbnail):
+            try:
+                img = pygame.image.load(fig.thumbnail).convert_alpha()
+                img = pygame.transform.smoothscale(img, size)
+                self._thumb_cache[key] = img
+                return img
+            except Exception:
+                pass
+
+        # Placeholder procedural (funciona sem assets externos)
+        surf = self._make_placeholder(fig, size)
+        self._thumb_cache[key] = surf
+        return surf
+
+    def _make_placeholder(self, fig: Figure, size: tuple[int, int]) -> pygame.Surface:
+        """Gera um placeholder visual com ícone geométrico baseado no id."""
+        surf = pygame.Surface(size, pygame.SRCALPHA)
+        surf.fill((*COLORS["surface"], 220))
+        # borda interna
+        pygame.draw.rect(surf, (*COLORS["primary"], 60), surf.get_rect(), 1, border_radius=6)
+
+        cx, cy = size[0] // 2, size[1] // 2
+        color = COLORS["secondary"]
+        accent = COLORS["primary"]
+        r = min(size) // 3
+
+        # Desenho simples por tipo (baseado no id/nome)
+        kind = fig.id.lower()
+        if kind == "cube":
+            pts = [(cx - r, cy - r // 2), (cx, cy - r), (cx + r, cy - r // 2),
+                   (cx + r, cy + r // 2), (cx, cy + r), (cx - r, cy + r // 2)]
+            pygame.draw.polygon(surf, color, pts, 2)
+            pygame.draw.line(surf, accent, (cx - r, cy - r // 2), (cx, cy), 1)
+            pygame.draw.line(surf, accent, (cx + r, cy - r // 2), (cx, cy), 1)
+            pygame.draw.line(surf, accent, (cx, cy + r), (cx, cy), 1)
+        elif kind == "pyramid":
+            pygame.draw.polygon(surf, color, [(cx, cy - r), (cx + r, cy + r), (cx - r, cy + r)], 2)
+            pygame.draw.line(surf, accent, (cx, cy - r), (cx, cy + r // 3), 1)
+            pygame.draw.line(surf, accent, (cx - r, cy + r), (cx, cy + r // 3), 1)
+            pygame.draw.line(surf, accent, (cx + r, cy + r), (cx, cy + r // 3), 1)
+        elif kind == "sphere":
+            pygame.draw.circle(surf, color, (cx, cy), r, 2)
+            pygame.draw.ellipse(surf, accent, (cx - r, cy - r // 3, r * 2, r * 2 // 3), 1)
+            pygame.draw.ellipse(surf, accent, (cx - r // 3, cy - r, r * 2 // 3, r * 2), 1)
+        elif kind == "cylinder":
+            pygame.draw.ellipse(surf, color, (cx - r, cy - r, r * 2, r // 2), 2)
+            pygame.draw.line(surf, color, (cx - r, cy - r + r // 4), (cx - r, cy + r - r // 4), 2)
+            pygame.draw.line(surf, color, (cx + r, cy - r + r // 4), (cx + r, cy + r - r // 4), 2)
+            pygame.draw.ellipse(surf, color, (cx - r, cy + r - r // 2, r * 2, r // 2), 2)
+        elif kind == "torus":
+            pygame.draw.circle(surf, color, (cx, cy), r, 2)
+            pygame.draw.circle(surf, accent, (cx, cy), max(4, r // 2), 2)
+        elif kind == "crystal":
+            pts = [(cx, cy - r), (cx + r * 0.7, cy), (cx, cy + r), (cx - r * 0.7, cy)]
+            pygame.draw.polygon(surf, color, pts, 2)
+            pygame.draw.line(surf, accent, (cx - r * 0.7, cy), (cx + r * 0.7, cy), 1)
+        elif kind == "star":
+            pts = []
+            for i in range(10):
+                ang = math.radians(i * 36 - 90)
+                rad = r if i % 2 == 0 else r * 0.45
+                pts.append((cx + math.cos(ang) * rad, cy + math.sin(ang) * rad))
+            pygame.draw.polygon(surf, color, pts, 2)
+        else:
+            # fallback genérico
+            pygame.draw.rect(surf, color, (cx - r, cy - r, r * 2, r * 2), 2)
+            pygame.draw.line(surf, accent, (cx - r, cy - r), (cx + r, cy + r), 1)
+            pygame.draw.line(surf, accent, (cx + r, cy - r), (cx - r, cy + r), 1)
+
+        # Rótulo pequeno do formato
+        if self._font_small:
+            fmt = self._font_small.render("DEMO", True, (*COLORS["text"][:3],))
+            surf.blit(fmt, (size[0] - fmt.get_width() - 6, size[1] - fmt.get_height() - 4))
+
+        return surf
+
+    def _draw_footer(self, surface: pygame.Surface, panel: pygame.Rect) -> None:
+        assert self._font_small and self._font_label
+        selected = self.state.selected_figure
+        opened = self.state.opened_figure
+        if selected:
+            msg = f"Selecionada: {selected.name} | Categoria: {selected.category} | ID: {selected.id}"
+        else:
+            msg = "Nenhuma figura selecionada."
+        text = self._font_small.render(msg, True, COLORS["text"])
+        surface.blit(text, (panel.x + 20, panel.bottom - 52))
+
+        status = self.state.status_message or "Clique/pinca para selecionar. Duplo clique/pinca repetida ou botao para inserir."
+        status_surf = self._font_small.render(status, True, COLORS["secondary"])
+        surface.blit(status_surf, (panel.x + 20, panel.bottom - 28))
+
+        # Botão de ação funcional (abrir/inserir)
+        btn = self._action_button_rect()
+        enabled = selected is not None
+        bg = (*COLORS["primary"], 160) if enabled else (*COLORS["surface"], 120)
+        border = COLORS["secondary"] if enabled else (*COLORS["primary"], 90)
+        btn_surf = pygame.Surface((btn.width, btn.height), pygame.SRCALPHA)
+        btn_surf.fill(bg)
+        pygame.draw.rect(btn_surf, border, btn_surf.get_rect(), 1, border_radius=6)
+        surface.blit(btn_surf, btn.topleft)
+        label = "Inserir na area de trabalho" if not (opened and selected and opened.id == selected.id) else "Inserida na cena"
+        label_surf = self._font_small.render(label, True, COLORS["text"] if enabled else (*COLORS["text"],))
+        surface.blit(label_surf, label_surf.get_rect(center=btn.center))
+
+    def _draw_pointer(self, surface: pygame.Surface) -> None:
+        """Desenha um indicador de ponteiro dentro da biblioteca (visual)."""
+        px, py = self._pointer
+        panel = self._panel_rect()
+        if not panel.collidepoint(px, py):
+            return
+        # cursor simples para feedback
+        pygame.draw.circle(surface, COLORS["secondary"], (int(px), int(py)), 6, 1)
+        pygame.draw.circle(surface, COLORS["text"], (int(px), int(py)), 2)

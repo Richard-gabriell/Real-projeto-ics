@@ -1,0 +1,80 @@
+from __future__ import annotations
+import math
+import pygame
+
+class Workspace3DView:
+    def __init__(self):
+        self.yaw=35.0
+        self.pitch=-20.0
+        self.distance=7.0
+        self.fov=520.0
+    def rotate(self,dx,dy):
+        self.yaw+=dx
+        self.pitch=max(-80.0,min(80.0,self.pitch+dy))
+    def zoom(self,delta):
+        self.distance=max(3.0,min(20.0,self.distance+delta))
+    def render(self,surface,rect,scene,status_text='',gesture_text=''):
+        pygame.draw.rect(surface,(34,38,43),rect)
+        pygame.draw.rect(surface,(70,78,88),rect,1)
+        if rect.width<100 or rect.height<100:
+            return {}
+        cx=rect.x+rect.width//2
+        cy=rect.y+rect.height//2+20
+        self._draw_grid(surface,cx,cy)
+        self._draw_axes(surface,cx,cy)
+        projected={}
+        for obj in scene.objects:
+            selected=(scene.selected_object_id==obj.id)
+            color=(110,170,225) if selected else (150,155,160)
+            projected[obj.id]=self._draw_mesh(surface,rect,cx,cy,obj.vertices,obj.edges,obj.position,obj.rotation,obj.scale,color,selected)
+        font=pygame.font.SysFont('Segoe UI, Consolas, Arial',14)
+        surface.blit(font.render('Area de Trabalho 3D - modelos locais de demonstracao',True,(210,215,220)),(rect.x+10,rect.y+8))
+        surface.blit(font.render('Botao direito: girar | Roda: zoom | Clique: selecionar objeto | L: biblioteca',True,(150,160,170)),(rect.x+10,rect.y+26))
+        if status_text:
+            surface.blit(font.render(status_text,True,(170,200,230)),(rect.x+10,rect.bottom-22))
+
+        if gesture_text:
+            gsurf = font.render('Gesto: ' + gesture_text, True, (120, 200, 170))
+            surface.blit(gsurf, (rect.right - gsurf.get_width() - 10, rect.y + 8))
+        if not scene.objects:
+            msg=font.render('Nenhum objeto na cena. Selecione uma figura e clique em Inserir na area de trabalho.',True,(185,190,195))
+            surface.blit(msg,msg.get_rect(center=(rect.centerx,rect.centery)))
+        return projected
+    def _project(self,x,y,z,cx,cy):
+        yaw=math.radians(self.yaw); pitch=math.radians(self.pitch)
+        cos_y,sin_y=math.cos(yaw),math.sin(yaw); x,z=x*cos_y-z*sin_y,x*sin_y+z*cos_y
+        cos_p,sin_p=math.cos(pitch),math.sin(pitch); y,z=y*cos_p-z*sin_p,y*sin_p+z*cos_p
+        z+=self.distance
+        if z<=0.1: z=0.1
+        f=self.fov/z
+        return int(cx+x*f),int(cy-y*f),z
+    def _transform_vertex(self,v,pos,rot,scale):
+        x,y,z=v[0]*scale,v[1]*scale,v[2]*scale
+        rx,ry,rz=[math.radians(a) for a in rot]
+        cy,sy=math.cos(rx),math.sin(rx); y,z=y*cy-z*sy,y*sy+z*cy
+        cx,sx=math.cos(ry),math.sin(ry); x,z=x*cx+z*sx,-x*sx+z*cx
+        cz,sz=math.cos(rz),math.sin(rz); x,y=x*cz-y*sz,x*sz+y*cz
+        return (x+pos[0],y+pos[1],z+pos[2])
+    def _draw_mesh(self,surface,rect,cx,cy,vertices,edges,pos,rot,scale,color,selected):
+        pts=[]
+        for v in vertices:
+            tv=self._transform_vertex(v,pos,rot,scale); pts.append(self._project(*tv,cx,cy))
+        for a,b in edges:
+            if a>=len(pts) or b>=len(pts): continue
+            x1,y1,_=pts[a]; x2,y2,_=pts[b]
+            if (x1<rect.left-200 and x2<rect.left-200) or (x1>rect.right+200 and x2>rect.right+200): continue
+            if (y1<rect.top-200 and y2<rect.top-200) or (y1>rect.bottom+200 and y2>rect.bottom+200): continue
+            pygame.draw.line(surface,color,(x1,y1),(x2,y2),2 if selected else 1)
+        if selected and pts:
+            ox,oy,_=self._project(pos[0],pos[1],pos[2],cx,cy); pygame.draw.circle(surface,(255,210,120),(ox,oy),3)
+        return [(p[0],p[1]) for p in pts]
+    def _draw_grid(self,surface,cx,cy):
+        grid=(52,58,64); axis=(75,85,95); size=6
+        for i in range(-size,size+1):
+            p1=self._project(-size,-1.2,i,cx,cy); p2=self._project(size,-1.2,i,cx,cy); pygame.draw.line(surface,grid if i!=0 else axis,p1[:2],p2[:2],1)
+            p1=self._project(i,-1.2,-size,cx,cy); p2=self._project(i,-1.2,size,cx,cy); pygame.draw.line(surface,grid if i!=0 else axis,p1[:2],p2[:2],1)
+    def _draw_axes(self,surface,cx,cy):
+        o=self._project(0,-1.2,0,cx,cy); x=self._project(2,-1.2,0,cx,cy); y=self._project(0,0.8,0,cx,cy); z=self._project(0,-1.2,2,cx,cy)
+        pygame.draw.line(surface,(180,90,90),o[:2],x[:2],2); pygame.draw.line(surface,(90,180,120),o[:2],y[:2],2); pygame.draw.line(surface,(90,140,200),o[:2],z[:2],2)
+        font=pygame.font.SysFont('Consolas, Arial',12)
+        surface.blit(font.render('X',True,(180,90,90)),x[:2]); surface.blit(font.render('Y',True,(90,180,120)),y[:2]); surface.blit(font.render('Z',True,(90,140,200)),z[:2])

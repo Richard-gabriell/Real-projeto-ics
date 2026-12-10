@@ -1,0 +1,1 @@
+{"format": "telecinese-mesh-v1", "id": "pyramid", "name": "Pir?mide", "vertices": [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1], [0, 1, 0]], "edges": [[0, 1], [1, 2], [2, 3], [3, 0], [0, 4], [1, 4], [2, 4], [3, 4]], "source": "demo-local", "note": "Modelo de demonstra??o local (n?o Supabase)"}
